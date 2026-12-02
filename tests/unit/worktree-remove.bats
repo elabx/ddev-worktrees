@@ -63,6 +63,45 @@ setup() {
     [ -f "${PARENT}/site-junk/keep-me" ]
 }
 
+@test "refuses a directory whose path is a prefix of a real worktree's" {
+    # site-junk-2 is a real worktree; site-junk only shares its path prefix.
+    git worktree add -q -b junk-2 "${PARENT}/site-junk-2"
+    mkdir "${PARENT}/site-junk"
+    touch "${PARENT}/site-junk/keep-me"
+
+    run worktree_remove junk
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Safety check failed"* ]] || false
+    [ -f "${PARENT}/site-junk/keep-me" ]
+    [ -d "${PARENT}/site-junk-2" ]
+}
+
+@test "--list skips a directory whose path is a prefix of a real worktree's" {
+    git worktree add -q -b junk-2 "${PARENT}/site-junk-2"
+    mkdir "${PARENT}/site-junk"
+
+    run worktree_remove --list
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"${PARENT}/site-junk-2/"* ]] || false
+    [[ "$output" != *"${PARENT}/site-junk/"* ]] || false
+}
+
+@test "removes the git worktree when run from a symlinked project path" {
+    worktree feat-x --no-db --no-start
+    ln -s "${SANDBOX}/work" "${SANDBOX}/link"
+    cd "${SANDBOX}/link/site"
+
+    run worktree_remove feat-x
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Git worktree removed"* ]] || false
+    [ ! -e "${PARENT}/site-feat-x" ]
+    [ "$(git worktree list --porcelain | grep -c site-feat-x)" -eq 0 ]
+
+    # A stale registration would make this fail ("missing but already registered").
+    run worktree feat-x --no-db --no-start
+    [ "$status" -eq 0 ]
+}
+
 @test "reports a missing clone with a hint" {
     run worktree_remove nope
     [ "$status" -ne 0 ]
