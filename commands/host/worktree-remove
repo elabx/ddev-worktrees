@@ -31,11 +31,6 @@ is_omit_project_name_enabled() {
     [[ -f "$global_config" ]] && grep -q '^omit_project_name_by_default: true' "$global_config"
 }
 
-is_git_worktree() {
-    local dir="$1" source_dir="$2"
-    git -C "$source_dir" worktree list 2>/dev/null | grep -q "$(cd "$dir" 2>/dev/null && pwd)"
-}
-
 # Echoes the worktree marker config in $1/.ddev, or nothing if absent.
 # config.worktree.yaml is the pre-v1.1.0 name, still honored so worktrees
 # created by older versions remain removable.
@@ -70,7 +65,9 @@ linked_worktrees() {
     done < <(git -C "$SOURCE_DIR" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
 }
 
-# Succeeds if $1 is one of the source repo's linked worktrees.
+# Succeeds if $1 is one of the source repo's linked worktrees. Paths are
+# compared exactly after resolving symlinks, so /x/site-junk never matches
+# /x/site-junk-2, and a symlinked checkout still matches git's physical path.
 is_linked_worktree() {
     local want wt
     want=$(cd "$1" 2>/dev/null && pwd -P) || return 1
@@ -166,7 +163,7 @@ if $LIST_MODE; then
                 printf "  %-30s %-12s %s\n" "$suffix" "($status)" "$dir"
                 found=$((found + 1))
             fi
-        elif is_git_worktree "$dir" "$SOURCE_DIR"; then
+        elif is_linked_worktree "$dir"; then
             wt_name=$(basename "${dir%/}")
             suffix="${wt_name#"${SOURCE_DIRNAME}"-}"
             status="stopped"
@@ -226,7 +223,7 @@ else
         dir="${PARENT_DIR}/${SOURCE_DIRNAME}-${candidate}"
         TRIED+=("$dir")
         [[ -d "$dir" ]] || continue
-        if worktree_config "$dir" >/dev/null || is_git_worktree "$dir" "$SOURCE_DIR"; then
+        if worktree_config "$dir" >/dev/null || is_linked_worktree "$dir"; then
             SANITIZED="$candidate"
             TARGET_DIR="$dir"
             break
@@ -246,7 +243,7 @@ fi
 
 # Safety check: verify this was created by 'ddev worktree'
 if ! CONFIG_WORKTREE=$(worktree_config "$TARGET_DIR"); then
-    if is_git_worktree "$TARGET_DIR" "$SOURCE_DIR"; then
+    if is_linked_worktree "$TARGET_DIR"; then
         info "No config.worktree.local.yaml — verified as git worktree of this project"
     else
         die "Safety check failed: ${TARGET_DIR} does not contain .ddev/config.worktree.local.yaml and is not a recognized git worktree.\nThis directory was not created by 'ddev worktree' — refusing to remove."
@@ -290,7 +287,7 @@ info "Removing DDEV project..."
 
 # Check if this is a git worktree
 IS_WORKTREE=false
-if git -C "$SOURCE_DIR" worktree list 2>/dev/null | grep -q "$(cd "$TARGET_DIR" && pwd)"; then
+if is_linked_worktree "$TARGET_DIR"; then
     IS_WORKTREE=true
 fi
 

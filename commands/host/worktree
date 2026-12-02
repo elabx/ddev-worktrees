@@ -47,6 +47,8 @@ physical_path() {
 }
 
 # Succeeds if $1 is a linked worktree of the current repo (not the main one).
+# Paths are compared exactly after resolving symlinks, so /x/site-feat never
+# matches /x/site-feat-2. Keep in sync with is_linked_worktree in worktree-remove.
 is_linked_worktree_of_source() {
     local want main
     want=$(cd "$1" 2>/dev/null && pwd -P) || return 1
@@ -290,7 +292,7 @@ elif $IS_GIT; then
     # Different branch names can sanitize to the same directory
     # (feat_login / feat-login / Feat-Login). Never let --force delete
     # another branch's worktree.
-    if [[ -d "$TARGET_DIR" ]] && git worktree list 2>/dev/null | grep -q "$(cd "$TARGET_DIR" 2>/dev/null && pwd -P)"; then
+    if [[ -d "$TARGET_DIR" ]] && is_linked_worktree_of_source "$TARGET_DIR"; then
         TARGET_BRANCH=$(git -C "$TARGET_DIR" symbolic-ref --short -q HEAD 2>/dev/null || true)
         if [[ "$TARGET_BRANCH" != "$BRANCH" ]]; then
             die "${TARGET_DIR} is a worktree for branch '${TARGET_BRANCH:-(detached HEAD)}', not '${BRANCH}'.\nBoth names sanitize to '${SANITIZED}'. Remove it first with 'ddev worktree-remove' if you no longer need it."
@@ -305,7 +307,7 @@ if ! $ADOPT && [[ -d "$TARGET_DIR" ]]; then
     if $FORCE; then
         warn "Target directory exists — removing (--force)"
         # If it's a git worktree, remove it properly
-        if git worktree list 2>/dev/null | grep -q "$(cd "$TARGET_DIR" 2>/dev/null && pwd)"; then
+        if is_linked_worktree_of_source "$TARGET_DIR"; then
             git worktree remove --force "$TARGET_DIR" 2>/dev/null || true
         fi
         # Stop DDEV if running

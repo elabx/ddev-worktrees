@@ -158,6 +158,28 @@ setup() {
     [ -f "${PARENT}/site-feat-login/wip.txt" ]
 }
 
+@test "--force replaces a plain directory whose path is a prefix of a real worktree's" {
+    # site-feat-2 is a real worktree; site-feat only shares its path prefix.
+    git worktree add -q -b feat-2 "${PARENT}/site-feat-2"
+    mkdir "${PARENT}/site-feat"
+
+    run worktree feat --force --no-db --no-start
+    [ "$status" -eq 0 ]
+    [ "$(git -C "${PARENT}/site-feat" symbolic-ref --short HEAD)" = "feat" ]
+    [ -d "${PARENT}/site-feat-2" ]
+}
+
+@test "--force from a symlinked project path unregisters the old worktree" {
+    worktree feat-x --no-db --no-start
+    ln -s "${SANDBOX}/work" "${SANDBOX}/link"
+    cd "${SANDBOX}/link/site"
+
+    # A stale registration would make git refuse ("missing but already registered").
+    run worktree feat-x --force --no-db --no-start
+    [ "$status" -eq 0 ]
+    [ "$(git worktree list --porcelain | grep -c '^worktree .*/site-feat-x$')" -eq 1 ]
+}
+
 @test "stops before the database export when the branch is checked out elsewhere" {
     git worktree add -q -b feat-x "${PARENT}/somewhere-else"
     run worktree feat-x
