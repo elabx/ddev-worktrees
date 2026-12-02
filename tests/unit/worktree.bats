@@ -38,8 +38,8 @@ setup() {
 @test "--no-db skips export and import" {
     run worktree feat-x --no-db
     [ "$status" -eq 0 ]
-    ! ddev_called '^export-db'
-    ! ddev_called '^import-db'
+    ! ddev_called '^export-db' || false
+    ! ddev_called '^import-db' || false
     ddev_called '^start @site-feat-x$'
 }
 
@@ -47,7 +47,7 @@ setup() {
     run worktree feat-x --no-db --no-start
     [ "$status" -eq 0 ]
     [ -d "${PARENT}/site-feat-x" ]
-    ! ddev_called '^start'
+    ! ddev_called '^start' || false
 }
 
 @test "checks out an existing local branch" {
@@ -85,19 +85,19 @@ setup() {
     mkdir plain && cd plain
     run worktree feat-x
     [ "$status" -ne 0 ]
-    [[ "$output" == *"does not appear to be a DDEV project"* ]]
+    [[ "$output" == *"does not appear to be a DDEV project"* ]] || false
 }
 
 @test "requires a branch name" {
     run worktree
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Usage:"* ]]
+    [[ "$output" == *"Usage:"* ]] || false
 }
 
 @test "rejects unknown flags" {
     run worktree feat-x --bogus
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Unknown flag: --bogus"* ]]
+    [[ "$output" == *"Unknown flag: --bogus"* ]] || false
 }
 
 # ── Name sanitizing ──────────────────────────────────────────────────────────
@@ -120,7 +120,7 @@ setup() {
 @test "rejects a name that sanitizes to nothing" {
     run worktree '///' --no-db --no-start
     [ "$status" -ne 0 ]
-    [[ "$output" == *"sanitizes to empty string"* ]]
+    [[ "$output" == *"sanitizes to empty string"* ]] || false
 }
 
 # ── Collisions and --force ───────────────────────────────────────────────────
@@ -129,7 +129,7 @@ setup() {
     mkdir "${PARENT}/site-feat-x"
     run worktree feat-x --no-db --no-start
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Target directory already exists"* ]]
+    [[ "$output" == *"Target directory already exists"* ]] || false
 }
 
 @test "--force replaces an existing target directory" {
@@ -154,7 +154,7 @@ setup() {
 
     run worktree feat_login --force --no-db --no-start
     [ "$status" -ne 0 ]
-    [[ "$output" == *"is a worktree for branch 'feat-login', not 'feat_login'"* ]]
+    [[ "$output" == *"is a worktree for branch 'feat-login', not 'feat_login'"* ]] || false
     [ -f "${PARENT}/site-feat-login/wip.txt" ]
 }
 
@@ -184,14 +184,14 @@ setup() {
     git worktree add -q -b feat-x "${PARENT}/somewhere-else"
     run worktree feat-x
     [ "$status" -ne 0 ]
-    [[ "$output" == *"already checked out at ${PARENT}/somewhere-else"* ]]
-    ! ddev_called '^export-db'
+    [[ "$output" == *"already checked out at ${PARENT}/somewhere-else"* ]] || false
+    ! ddev_called '^export-db' || false
 }
 
 @test "refuses a registered project with the same name" {
     DDEV_REGISTERED="site-feat-x" run worktree feat-x --no-db --no-start
     [ "$status" -ne 0 ]
-    [[ "$output" == *"A DDEV project named 'site-feat-x' already exists"* ]]
+    [[ "$output" == *"A DDEV project named 'site-feat-x' already exists"* ]] || false
 }
 
 @test "a project whose name only starts the same is not a collision" {
@@ -242,9 +242,9 @@ EOF
     write_hooks
     run worktree feat-x --no-db --profile=nope
     [ "$status" -ne 0 ]
-    [[ "$output" == *"  - full"* ]]
-    [[ "$output" == *"  - minimal"* ]]
-    [[ "$output" == *"Profile 'nope' not found"* ]]
+    [[ "$output" == *"  - full"* ]] || false
+    [[ "$output" == *"  - minimal"* ]] || false
+    [[ "$output" == *"Profile 'nope' not found"* ]] || false
 }
 
 # ── omit_project_name_by_default ─────────────────────────────────────────────

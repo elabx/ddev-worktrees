@@ -52,60 +52,60 @@ cfg() { echo "${1}/.ddev/config.worktree.local.yaml"; }
 @test "--force cannot be combined with --path" {
     run worktree --path="$IDE" --force
     [ "$status" -ne 0 ]
-    [[ "$output" == *"--force cannot be combined with --path"* ]]
+    [[ "$output" == *"--force cannot be combined with --path"* ]] || false
 }
 
 @test "an empty --path is an error, not a fallback to a normal clone" {
     run worktree feat --path=""
     [ "$status" -ne 0 ]
-    [[ "$output" == *"--path needs a directory"* ]]
+    [[ "$output" == *"--path needs a directory"* ]] || false
     [ ! -e "${PARENT}/site-feat" ]
 }
 
 @test "--path without a value is an error" {
     run worktree feat --path
     [ "$status" -ne 0 ]
-    [[ "$output" == *"--path needs a directory"* ]]
+    [[ "$output" == *"--path needs a directory"* ]] || false
 }
 
 @test "refuses a directory that is not a worktree of this repo" {
     mkdir "${PARENT}/random"
     run worktree --path="${PARENT}/random"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"is not a git worktree of"* ]]
+    [[ "$output" == *"is not a git worktree of"* ]] || false
 }
 
 @test "refuses the source checkout itself" {
     run worktree --path=.
     [ "$status" -ne 0 ]
-    [[ "$output" == *"is not a git worktree of"* ]]
+    [[ "$output" == *"is not a git worktree of"* ]] || false
 }
 
 @test "refuses a worktree that is already adopted" {
     worktree --path="$IDE" --no-db --no-start
     run worktree --path="$IDE" --no-db --no-start
     [ "$status" -ne 0 ]
-    [[ "$output" == *"already set up by ddev-worktree"* ]]
-    [[ "$output" == *"ddev worktree-remove --path=\"${IDE}\""* ]]
+    [[ "$output" == *"already set up by ddev-worktree"* ]] || false
+    [[ "$output" == *"ddev worktree-remove --path=\"${IDE}\""* ]] || false
 }
 
 @test "refuses a clone made by ddev worktree itself, including pre-v1.1.0 ones" {
     worktree normal --no-db --no-start
     run worktree --path="${PARENT}/site-normal"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"created by 'ddev worktree' itself"* ]]
+    [[ "$output" == *"created by 'ddev worktree' itself"* ]] || false
 
     git worktree add -q -b old "${PARENT}/site-old"
     printf 'name: site-old\n' > "${PARENT}/site-old/.ddev/config.worktree.yaml"
     run worktree --path="${PARENT}/site-old"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"created by 'ddev worktree' itself"* ]]
+    [[ "$output" == *"created by 'ddev worktree' itself"* ]] || false
 }
 
 @test "a project name collision suggests a way out other than --force" {
     DDEV_REGISTERED="site-paseo-abc" run worktree --path="$IDE" --no-db
     [ "$status" -ne 0 ]
-    [[ "$output" == *"ddev delete --omit-snapshot site-paseo-abc"* ]]
+    [[ "$output" == *"ddev delete --omit-snapshot site-paseo-abc"* ]] || false
 }
 
 @test "a normal --force never replaces an adopted worktree" {
@@ -115,7 +115,7 @@ cfg() { echo "${1}/.ddev/config.worktree.local.yaml"; }
 
     run worktree feature-x --force --no-db --no-start
     [ "$status" -ne 0 ]
-    [[ "$output" == *"managed by another tool"* ]]
+    [[ "$output" == *"managed by another tool"* ]] || false
     [ -f "${PARENT}/site-feature-x/wip.txt" ]
 }
 
@@ -161,7 +161,7 @@ cfg() { echo "${1}/.ddev/config.worktree.local.yaml"; }
     worktree --path="$IDE" --no-db --no-start
     DDEV_DELETE_RC=1 DDEV_REGISTERED="site-paseo-abc" run worktree_remove paseo-abc
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Nothing was removed"* ]]
+    [[ "$output" == *"Nothing was removed"* ]] || false
     [ -f "$(cfg "$IDE")" ]
 }
 
@@ -176,7 +176,7 @@ cfg() { echo "${1}/.ddev/config.worktree.local.yaml"; }
     worktree --path="$IDE" --no-db --no-start
     DDEV_DELETE_RC=1 run worktree_remove paseo-abc
     [ "$status" -eq 0 ]
-    [[ "$output" == *"was already removed"* ]]
+    [[ "$output" == *"was already removed"* ]] || false
     [ ! -e "$(cfg "$IDE")" ]
 }
 
@@ -184,14 +184,14 @@ cfg() { echo "${1}/.ddev/config.worktree.local.yaml"; }
     worktree normal --no-db --no-start
     run worktree_remove --path="${PARENT}/site-normal"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"was not adopted with 'ddev worktree --path'"* ]]
+    [[ "$output" == *"was not adopted with 'ddev worktree --path'"* ]] || false
     [ -d "${PARENT}/site-normal" ]
 }
 
 @test "remove refuses a name and --path together" {
     run worktree_remove x --path="$IDE"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"either a name or --path"* ]]
+    [[ "$output" == *"either a name or --path"* ]] || false
 }
 
 @test "remove --path refuses a worktree of another project" {
@@ -199,7 +199,7 @@ cfg() { echo "${1}/.ddev/config.worktree.local.yaml"; }
     make_source other
     run worktree_remove --path="$IDE"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"is not a worktree of other"* ]]
+    [[ "$output" == *"is not a worktree of other"* ]] || false
     [ -f "$(cfg "$IDE")" ]
 }
 
@@ -217,5 +217,5 @@ cfg() { echo "${1}/.ddev/config.worktree.local.yaml"; }
     worktree --path="$IDE" --no-db --no-start
     run worktree_remove --list
     [ "$status" -eq 0 ]
-    [[ "$output" == *"paseo-abc"*"${IDE} (external)"* ]]
+    [[ "$output" == *"paseo-abc"*"${IDE} (external)"* ]] || false
 }
