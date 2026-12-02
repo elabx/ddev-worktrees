@@ -20,6 +20,8 @@ common_setup() {
     mkdir -p "$HOME" "$TMPDIR" "${SANDBOX}/bin" "${SANDBOX}/work"
     : > "$DDEV_LOG"
 
+    # Ignore the host's git config (e.g. commit.gpgsign, hooksPath).
+    export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
     export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
     export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 

@@ -16,7 +16,7 @@ setup() {
     [ "$status" -eq 0 ]
     ddev_called '^delete --omit-snapshot -y @site-feat-x$'
     [ ! -e "${PARENT}/site-feat-x" ]
-    ! git worktree list | grep -q site-feat-x
+    ! git worktree list | grep -q site-feat-x || false
 }
 
 @test "accepts the original branch name, not just the sanitized one" {
@@ -59,21 +59,21 @@ setup() {
 
     run worktree_remove junk
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Safety check failed"* ]]
+    [[ "$output" == *"Safety check failed"* ]] || false
     [ -f "${PARENT}/site-junk/keep-me" ]
 }
 
 @test "reports a missing clone with a hint" {
     run worktree_remove nope
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Directory not found: ${PARENT}/site-nope"* ]]
-    [[ "$output" == *"--list"* ]]
+    [[ "$output" == *"Directory not found: ${PARENT}/site-nope"* ]] || false
+    [[ "$output" == *"--list"* ]] || false
 }
 
 @test "requires a name" {
     run worktree_remove
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Usage:"* ]]
+    [[ "$output" == *"Usage:"* ]] || false
 }
 
 @test "--list shows this project's clones" {
@@ -82,12 +82,12 @@ setup() {
 
     run worktree_remove --list
     [ "$status" -eq 0 ]
-    [[ "$output" == *"feat-a"*"${PARENT}/site-feat-a/"* ]]
-    [[ "$output" == *"feat-b"*"${PARENT}/site-feat-b/"* ]]
+    [[ "$output" == *"feat-a"*"${PARENT}/site-feat-a/"* ]] || false
+    [[ "$output" == *"feat-b"*"${PARENT}/site-feat-b/"* ]] || false
 }
 
 @test "--list says when there are none" {
     run worktree_remove --list
     [ "$status" -eq 0 ]
-    [[ "$output" == *"(none found)"* ]]
+    [[ "$output" == *"(none found)"* ]] || false
 }
