@@ -77,9 +77,8 @@ to overwrite the other branch's worktree, even with `--force`.
 
 #### Worktrees created by another tool (`--path`)
 
-IDEs such as PhpStorm and agent tools such as Paseo can create git worktrees
-themselves. `--path` sets up DDEV inside one of those instead of creating a new
-one:
+IDEs and other tools can create git worktrees themselves. `--path` sets up
+DDEV inside one of those instead of creating a new one:
 
 ```bash
 git worktree add ../anywhere/my-feature feature/x   # or your IDE does this
@@ -102,17 +101,6 @@ The worktree belongs to the tool that created it:
   during setup). It never deletes the directory or the git worktree.
 - If the DDEV project can't be deleted (for example, Docker isn't running),
   nothing is removed, so you can run the command again later.
-
-Example Paseo configuration:
-
-```json
-{
-  "worktree": {
-    "setup": "cd \"$PASEO_SOURCE_CHECKOUT_PATH\" && ddev worktree --path=\"$PASEO_WORKTREE_PATH\"",
-    "teardown": "cd \"$PASEO_SOURCE_CHECKOUT_PATH\" && ddev worktree-remove --path=\"$PASEO_WORKTREE_PATH\""
-  }
-}
-```
 
 ### `ddev worktree-remove`
 
