@@ -18,6 +18,48 @@ setup() {
     [ "$(git -C "${PARENT}/site-feat-x" symbolic-ref --short HEAD)" = "feat-x" ]
     grep -qx 'override_config: true' "${PARENT}/site-feat-x/.ddev/config.worktree.local.yaml"
     grep -qx 'name: site-feat-x' "${PARENT}/site-feat-x/.ddev/config.worktree.local.yaml"
+    ! grep -q '^additional_hostnames:' "${PARENT}/site-feat-x/.ddev/config.worktree.local.yaml" || false
+}
+
+@test "scopes source hostnames to each sanitized worktree name" {
+    cat >> .ddev/config.yaml <<'EOF'
+additional_hostnames: # local aliases
+  - api
+  - '*.tenant' # wildcard
+additional_fqdns:
+  - example.org
+EOF
+    cp .ddev/config.yaml "$SANDBOX/original.yaml"
+    mv "$SANDBOX/bin/ddev" "$SANDBOX/bin/ddev-fake"
+    cat > "$SANDBOX/bin/ddev" <<'EOF'
+#!/bin/bash
+if [[ "$1" == start ]]; then
+    cp .ddev/config.worktree.local.yaml "$DDEV_LOG.at-start"
+fi
+exec ddev-fake "$@"
+EOF
+    chmod +x "$SANDBOX/bin/ddev"
+
+    worktree 'Feature/Login_v2' --no-db
+    cmp "$DDEV_LOG.at-start" "$PARENT/site-feature-login-v2/.ddev/config.worktree.local.yaml"
+    worktree hotfix --no-db --no-start
+    for suffix in feature-login-v2 hotfix; do
+        config="$PARENT/site-$suffix/.ddev/config.worktree.local.yaml"
+        grep -Fxq "name: site-$suffix" "$config"
+        grep -Fxq 'additional_hostnames:' "$config"
+        grep -Fxq "  - \"api.$suffix\"" "$config"
+        grep -Fxq "  - \"*.tenant.$suffix\"" "$config"
+        ! grep -Eq 'additional_fqdns|example.org' "$config" || false
+    done
+    cmp .ddev/config.yaml "$SANDBOX/original.yaml"
+}
+
+@test "an empty source hostname list adds no override" {
+    echo 'additional_hostnames: []' >> .ddev/config.yaml
+    worktree empty --no-db --no-start
+    config="$PARENT/site-empty/.ddev/config.worktree.local.yaml"
+    grep -Fxq 'name: site-empty' "$config"
+    ! grep -q '^additional_hostnames:' "$config" || false
 }
 
 @test "exports the database from the source and imports it into the clone" {

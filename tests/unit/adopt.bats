@@ -28,6 +28,16 @@ cfg() { echo "${1}/.ddev/config.worktree.local.yaml"; }
     ddev_called '^import-db .* @paseo-abc$'
 }
 
+@test "--path scopes inline source aliases to the inferred worktree name without yq" {
+    printf '#!/bin/sh\nexit 1\n' > "$SANDBOX/bin/yq"
+    chmod +x "$SANDBOX/bin/yq"
+    echo 'additional_hostnames: [api, "*.tenant"]' >> .ddev/config.yaml
+
+    worktree --path="$IDE" --no-db --no-start
+    grep -Fxq '  - "api.paseo-abc"' "$(cfg "$IDE")"
+    grep -Fxq '  - "*.tenant.paseo-abc"' "$(cfg "$IDE")"
+}
+
 @test "the default name drops the source folder's prefix" {
     git worktree add -q -b feature-x "${PARENT}/site-feature-x"
     run worktree --path="${PARENT}/site-feature-x" --no-db --no-start
