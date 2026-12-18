@@ -21,7 +21,7 @@ setup() {
     ! grep -q '^additional_hostnames:' "${PARENT}/site-feat-x/.ddev/config.worktree.local.yaml" || false
 }
 
-@test "scopes source hostnames to each sanitized worktree name" {
+@test "scopes hostnames to each sanitized worktree name" {
     cat >> .ddev/config.yaml <<'EOF'
 additional_hostnames: # local aliases
   - api
@@ -29,6 +29,7 @@ additional_hostnames: # local aliases
 additional_fqdns:
   - example.org
 EOF
+    git commit -qam 'aliases'
     cp .ddev/config.yaml "$SANDBOX/original.yaml"
     mv "$SANDBOX/bin/ddev" "$SANDBOX/bin/ddev-fake"
     cat > "$SANDBOX/bin/ddev" <<'EOF'
@@ -54,12 +55,64 @@ EOF
     cmp .ddev/config.yaml "$SANDBOX/original.yaml"
 }
 
-@test "an empty source hostname list adds no override" {
+@test "an empty hostname list adds no override" {
     echo 'additional_hostnames: []' >> .ddev/config.yaml
+    git commit -qam 'no aliases'
     worktree empty --no-db --no-start
     config="$PARENT/site-empty/.ddev/config.worktree.local.yaml"
     grep -Fxq 'name: site-empty' "$config"
     ! grep -q '^additional_hostnames:' "$config" || false
+}
+
+# Regression: the override must be built from the worktree's own checkout.
+# `override_config: true` replaces the hostnames DDEV merged before it, so
+# anything read from the source checkout instead ends up on the wrong branch.
+
+@test "a branch's own hostnames are scoped, not the source checkout's" {
+    echo 'additional_hostnames: [api]' >> .ddev/config.yaml
+    git commit -qam 'api alias'
+    git switch -qc feat
+    printf 'name: site\nadditional_hostnames: [admin]\n' > .ddev/config.yaml
+    git commit -qam 'admin alias'
+    git switch -q main
+
+    worktree feat --no-db --no-start
+    config="$PARENT/site-feat/.ddev/config.worktree.local.yaml"
+    grep -Fxq '  - "admin.feat"' "$config"
+    ! grep -Fq 'api.feat' "$config" || false
+}
+
+@test "hostnames declared only on the branch are scoped" {
+    git switch -qc feat
+    echo 'additional_hostnames: [admin]' >> .ddev/config.yaml
+    git commit -qam 'admin alias'
+    git switch -q main
+
+    worktree feat --no-db --no-start
+    grep -Fxq '  - "admin.feat"' "$PARENT/site-feat/.ddev/config.worktree.local.yaml"
+}
+
+# Regression: DDEV merges every .ddev/config.*.yaml, not just config.yaml.
+
+@test "hostnames from every committed config file are scoped" {
+    echo 'additional_hostnames: [api]' >> .ddev/config.yaml
+    echo 'additional_hostnames: [admin]' > .ddev/config.aliases.yaml
+    git add -A
+    git commit -qm 'aliases in two files'
+
+    worktree feat --no-db --no-start
+    config="$PARENT/site-feat/.ddev/config.worktree.local.yaml"
+    grep -Fxq '  - "api.feat"' "$config"
+    grep -Fxq '  - "admin.feat"' "$config"
+}
+
+@test "hostnames declared only in a supplementary config file are scoped" {
+    echo 'additional_hostnames: [admin]' > .ddev/config.aliases.yaml
+    git add -A
+    git commit -qm 'aliases outside config.yaml'
+
+    worktree feat --no-db --no-start
+    grep -Fxq '  - "admin.feat"' "$PARENT/site-feat/.ddev/config.worktree.local.yaml"
 }
 
 @test "exports the database from the source and imports it into the clone" {
