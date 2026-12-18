@@ -28,6 +28,26 @@ cfg() { echo "${1}/.ddev/config.worktree.local.yaml"; }
     ddev_called '^import-db .* @paseo-abc$'
 }
 
+@test "--path scopes inline aliases to the inferred worktree name without yq" {
+    printf '#!/bin/sh\nexit 1\n' > "$SANDBOX/bin/yq"
+    chmod +x "$SANDBOX/bin/yq"
+    echo 'additional_hostnames: [api, "*.tenant"]' >> "$IDE/.ddev/config.yaml"
+
+    worktree --path="$IDE" --no-db --no-start
+    grep -Fxq '  - "api.paseo-abc"' "$(cfg "$IDE")"
+    grep -Fxq '  - "*.tenant.paseo-abc"' "$(cfg "$IDE")"
+}
+
+# Regression: an adopted worktree keeps its own hostnames, scoped.
+@test "--path scopes the adopted worktree's hostnames, not the source's" {
+    echo 'additional_hostnames: [api]' >> .ddev/config.yaml
+    echo 'additional_hostnames: [admin]' >> "$IDE/.ddev/config.yaml"
+
+    worktree --path="$IDE" --no-db --no-start
+    grep -Fxq '  - "admin.paseo-abc"' "$(cfg "$IDE")"
+    ! grep -Fq 'api.paseo-abc' "$(cfg "$IDE")" || false
+}
+
 @test "the default name drops the source folder's prefix" {
     git worktree add -q -b feature-x "${PARENT}/site-feature-x"
     run worktree --path="${PARENT}/site-feature-x" --no-db --no-start
